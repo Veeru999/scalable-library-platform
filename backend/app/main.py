@@ -94,3 +94,22 @@ def trigger_overdue_notifications(db: sqlite3.Connection = Depends(get_db)):
     active_loans = db.execute("SELECT * FROM loans WHERE return_date IS NULL").fetchall()
     results = [queue_overdue_alert(r["id"], r["member_id"], r["book_id"]) for r in active_loans]
     return {"queued_count": len(results), "results": results}
+@app.delete("/api/v1/books/{book_id}", status_code=204, tags=["Books"])
+def delete_book(book_id: int, db: sqlite3.Connection = Depends(get_db)):
+    if db.execute("SELECT id FROM loans WHERE book_id = ? AND return_date IS NULL", (book_id,)).fetchone():
+        raise HTTPException(status_code=409, detail="Cannot delete a book that is currently checked out.")
+    db.execute("DELETE FROM loans WHERE book_id = ?", (book_id,))
+    cur = db.execute("DELETE FROM books WHERE id = ?", (book_id,))
+    db.commit()
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Book not found.")
+
+@app.delete("/api/v1/members/{member_id}", status_code=204, tags=["Members"])
+def delete_member(member_id: int, db: sqlite3.Connection = Depends(get_db)):
+    if db.execute("SELECT id FROM loans WHERE member_id = ? AND return_date IS NULL", (member_id,)).fetchone():
+        raise HTTPException(status_code=409, detail="Cannot delete a member with active loans.")
+    db.execute("DELETE FROM loans WHERE member_id = ?", (member_id,))
+    cur = db.execute("DELETE FROM members WHERE id = ?", (member_id,))
+    db.commit()
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Member not found.")

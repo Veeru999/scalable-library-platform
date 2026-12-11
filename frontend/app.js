@@ -4,10 +4,9 @@ const isLocalhost = ["127.0.0.1", "localhost"].includes(window.location.hostname
 const API_BASE = isCodespaces
   ? window.location.origin.replace("-3000.", "-8000.") + "/api/v1"
   : isLocalhost
-  ? "http://127.0.0"
+  ? ["http://127.0.0.1", ":8000/api/v1"].join("")
   : null;
 
-// Seeded fallback dataset so the live GitHub Pages URL is 100% interactive without a running server
 let demoBooks = [
   { id: 1, title: "To Kill a Mockingbird", author: "Harper Lee", isbn: "9780061120084", published_year: 1960 },
   { id: 2, title: "1984", author: "George Orwell", isbn: "9780451524935", published_year: 1949 },
@@ -27,11 +26,11 @@ let demoBooks = [
 ];
 
 let demoMembers = [
-  { id: 1, name: "Aarav Sharma", email: "aarav.sharma@example.com" },
-  { id: 2, name: "Priya Patel", email: "priya.patel@example.com" },
-  { id: 3, name: "Rohan Verma", email: "rohan.verma@example.com" },
-  { id: 4, name: "Ananya Reddy", email: "ananya.reddy@example.com" },
-  { id: 5, name: "Vikram Nair", email: "vikram.nair@example.com" },
+  { id: 1, name: "Aarav Sharma", email: "aarav.sharma@example.com", join_date: "2025-01-12" },
+  { id: 2, name: "Priya Patel", email: "priya.patel@example.com", join_date: "2025-02-03" },
+  { id: 3, name: "Rohan Verma", email: "rohan.verma@example.com", join_date: "2025-02-19" },
+  { id: 4, name: "Ananya Reddy", email: "ananya.reddy@example.com", join_date: "2025-03-08" },
+  { id: 5, name: "Vikram Nair", email: "vikram.nair@example.com", join_date: "2025-04-15" },
 ];
 
 let demoLoans = [
@@ -80,8 +79,19 @@ function renderDashboard(books, members, activeLoans, modeLabel) {
         <td class="mono">${b.isbn}</td>
         <td>${b.published_year}</td>
         <td><span class="badge ${isOut ? "badge-out" : "badge-avail"}">${isOut ? "Checked Out" : "Available"}</span></td>
+        <td><button onclick="deleteBook(${b.id})" class="btn btn-return" style="color:#b91c1c;">Remove</button></td>
       </tr>`;
     })
+    .join("");
+
+  document.getElementById("members-table").innerHTML = members
+    .map((m) => `<tr>
+      <td class="mono">#${m.id}</td>
+      <td><strong>${m.name}</strong></td>
+      <td>${m.email}</td>
+      <td class="mono">${m.join_date || "2026-01-01"}</td>
+      <td><button onclick="deleteMember(${m.id})" class="btn btn-return" style="color:#b91c1c;">Remove</button></td>
+    </tr>`)
     .join("");
 
   document.getElementById("loans-table").innerHTML = activeLoans
@@ -99,7 +109,7 @@ async function loadDashboard(searchQuery = "") {
   if (!useDemoMode && API_BASE) {
     try {
       const [booksRes, membersRes, loansRes] = await Promise.all([
-        fetch(`${API_BASE}/books?limit=50${searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : ""}`),
+        fetch(`${API_BASE}/books?limit=100${searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : ""}`),
         fetch(`${API_BASE}/members`),
         fetch(`${API_BASE}/loans?active_only=true`),
       ]);
@@ -119,6 +129,118 @@ async function loadDashboard(searchQuery = "") {
   renderDashboard(filtered, demoMembers, demoLoans.filter((l) => !l.return_date), "Cloud Sandbox Mode (Live Preview)");
 }
 
+// Add Book
+document.getElementById("add-book-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    title: document.getElementById("new-book-title").value.trim(),
+    author: document.getElementById("new-book-author").value.trim(),
+    isbn: document.getElementById("new-book-isbn").value.trim(),
+    published_year: Number(document.getElementById("new-book-year").value),
+  };
+
+  if (!useDemoMode) {
+    const res = await fetch(`${API_BASE}/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      e.target.reset();
+      showToast(`Added "${payload.title}" to SQL database.`);
+      loadDashboard();
+    } else {
+      const err = await res.json();
+      showToast(`Validation error: ${JSON.stringify(err.detail)}`);
+    }
+    return;
+  }
+
+  const nextId = demoBooks.length ? Math.max(...demoBooks.map((b) => b.id)) + 1 : 1;
+  demoBooks.push({ id: nextId, ...payload });
+  e.target.reset();
+  showToast(`Sandbox: Added "${payload.title}" to catalog.`);
+  loadDashboard();
+});
+
+// Delete Book
+async function deleteBook(bookId) {
+  if (!useDemoMode) {
+    const res = await fetch(`${API_BASE}/books/${bookId}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast(`Removed Book #${bookId} from catalog.`);
+      loadDashboard();
+    } else {
+      const err = await res.json();
+      showToast(`Cannot remove: ${err.detail}`);
+    }
+    return;
+  }
+
+  if (demoLoans.some((l) => l.book_id === bookId && !l.return_date)) {
+    showToast("Cannot remove a book that is currently checked out.");
+    return;
+  }
+  demoBooks = demoBooks.filter((b) => b.id !== bookId);
+  showToast(`Sandbox: Removed Book #${bookId} from catalog.`);
+  loadDashboard();
+}
+
+// Add Member
+document.getElementById("add-member-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    name: document.getElementById("new-member-name").value.trim(),
+    email: document.getElementById("new-member-email").value.trim(),
+    join_date: new Date().toISOString().split("T")[0],
+  };
+
+  if (!useDemoMode) {
+    const res = await fetch(`${API_BASE}/members`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      e.target.reset();
+      showToast(`Registered member "${payload.name}".`);
+      loadDashboard();
+    }
+    return;
+  }
+
+  const nextId = demoMembers.length ? Math.max(...demoMembers.map((m) => m.id)) + 1 : 1;
+  demoMembers.push({ id: nextId, ...payload });
+  e.target.reset();
+  showToast(`Sandbox: Registered member "${payload.name}".`);
+  loadDashboard();
+});
+
+// Delete Member
+async function deleteMember(memberId) {
+  if (!useDemoMode) {
+    const res = await fetch(`${API_BASE}/members/${memberId}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast(`Removed Member #${memberId}.`);
+      loadDashboard();
+    } else {
+      const err = await res.json();
+      showToast(`Cannot remove: ${err.detail}`);
+    }
+    return;
+  }
+
+  if (demoLoans.some((l) => l.member_id === memberId && !l.return_date)) {
+    showToast("Cannot remove a member with active loans.");
+    return;
+  }
+  demoMembers = demoMembers.filter((m) => m.id !== memberId);
+  showToast(`Sandbox: Removed Member #${memberId}.`);
+  loadDashboard();
+}
+
+// Borrow Book
+// Borrow Book
 document.getElementById("borrow-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const book_id = Number(document.getElementById("book-select").value);
@@ -134,6 +256,9 @@ document.getElementById("borrow-form").addEventListener("submit", async (e) => {
     if (res.ok) {
       showToast("Loan committed to SQLite & BOOK_BORROWED published to Apache Kafka.");
       loadDashboard();
+    } else {
+      const err = await res.json();
+      showToast(`Transaction rejected: ${err.detail}`);
     }
     return;
   }
@@ -143,6 +268,7 @@ document.getElementById("borrow-form").addEventListener("submit", async (e) => {
   loadDashboard();
 });
 
+// Return Book
 async function returnBook(loanId) {
   if (!useDemoMode) {
     const res = await fetch(`${API_BASE}/loans/${loanId}/return`, { method: "PUT" });
@@ -159,6 +285,7 @@ async function returnBook(loanId) {
   loadDashboard();
 }
 
+// Trigger AWS SQS Overdue Alerts
 async function triggerOverdueAlerts() {
   if (!useDemoMode) {
     const res = await fetch(`${API_BASE}/loans/notify-overdue`, { method: "POST" });
@@ -178,3 +305,4 @@ document.getElementById("search-input").addEventListener("input", (e) => {
 });
 
 loadDashboard();
+

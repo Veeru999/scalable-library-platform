@@ -12,7 +12,7 @@
       <div class="brand-logo">LS</div>
       <div>
         <div class="brand-title">LibraScale Cloud</div>
-        <div class="brand-sub">Enterprise Operations v1.1</div>
+        <div class="brand-sub">Enterprise Operations v1.2</div>
       </div>
     </div>
 
@@ -20,7 +20,8 @@
       <div class="nav-label">Platform</div>
       <a href="#overview" class="nav-item active">Operations Overview</a>
       <a href="#checkout" class="nav-item">Loan Circulation</a>
-      <a href="#catalog" class="nav-item">Catalog Inventory</a>
+      <a href="#catalog" class="nav-item">Catalog Management</a>
+      <a href="#members-section" class="nav-item">Member Directory</a>
       <a href="#active-loans" class="nav-item">Active Dispatches</a>
     </div>
 
@@ -37,7 +38,7 @@
     <header class="topbar">
       <div class="page-title">
         <h1>Library Operations & Event Telemetry</h1>
-        <p>Real-time catalog inventory, circulation workflows, and cloud alert dispatching</p>
+        <p>Full CRUD catalog inventory, member IAM directory, and circulation workflows</p>
       </div>
       <div class="topbar-actions">
         <span id="api-status" class="status-pill"><span class="dot"></span>Connecting...</span>
@@ -64,6 +65,7 @@
         </div>
       </section>
 
+      <!-- Checkout Loan -->
       <section class="card" id="checkout">
         <div class="card-header">
           <div>
@@ -80,13 +82,23 @@
         </div>
       </section>
 
+      <!-- Catalog + Add Book Form -->
       <section class="card" id="catalog">
         <div class="card-header">
           <div>
             <h2>Enterprise Book Catalog</h2>
-            <p>Live inventory status synchronized with relational backend</p>
+            <p>Add new titles or remove unborrowed books from inventory</p>
           </div>
           <input id="search-input" class="search-box" type="text" placeholder="Filter by title or author..." />
+        </div>
+        <div class="card-body" style="border-bottom: 1px solid var(--border); background: #f8fafc;">
+          <form id="add-book-form" style="display: grid; grid-template-columns: 2fr 1.5fr 1.2fr 0.8fr auto; gap: 10px;">
+            <input id="new-book-title" type="text" placeholder="Book Title" required />
+            <input id="new-book-author" type="text" placeholder="Author Name" required />
+            <input id="new-book-isbn" type="text" placeholder="ISBN (10-13 digits)" minlength="10" maxlength="13" required />
+            <input id="new-book-year" type="text" placeholder="Year (e.g. 2024)" required />
+            <button type="submit" class="btn btn-primary">+ Add Book</button>
+          </form>
         </div>
         <div class="table-wrap">
           <table>
@@ -98,6 +110,7 @@
                 <th>ISBN</th>
                 <th>Year</th>
                 <th>Availability</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="books-table"></tbody>
@@ -105,6 +118,38 @@
         </div>
       </section>
 
+      <!-- Members + Add Member Form -->
+      <section class="card" id="members-section">
+        <div class="card-header">
+          <div>
+            <h2>Registered Member Directory</h2>
+            <p>Onboard new library members or revoke inactive accounts</p>
+          </div>
+        </div>
+        <div class="card-body" style="border-bottom: 1px solid var(--border); background: #f8fafc;">
+          <form id="add-member-form" style="display: grid; grid-template-columns: 1.5fr 2fr auto; gap: 10px;">
+            <input id="new-member-name" type="text" placeholder="Full Name" required />
+            <input id="new-member-email" type="text" placeholder="Email Address" required />
+            <button type="submit" class="btn btn-primary">+ Add Member</button>
+          </form>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Member ID</th>
+                <th>Full Name</th>
+                <th>Email</th>
+                <th>Joined Date</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="members-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Active Loans -->
       <section class="card" id="active-loans">
         <div class="card-header">
           <div>
