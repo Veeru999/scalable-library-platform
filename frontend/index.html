@@ -3,99 +3,134 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Scalable Library Platform</title>
-  <script src="https:cdn.//tailwindcss.com"></script>
+  <title>LibraScale Enterprise | Cloud Library Operations</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans">
-  <header class="bg-indigo-700 text-white shadow">
-    <div class="max-w-6xl mx-auto px-6 py-4 flex flex-wrap justify-between items-center gap-4">
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">LS</div>
       <div>
-        <h1 class="text-2xl font-bold">Scalable Library Platform</h1>
-        <p class="text-indigo-200 text-sm">FastAPI • SQLite • Apache Kafka • AWS SQS (Zero-Cost Stack)</p>
-      </div>
-      <div class="flex items-center gap-3">
-        <span id="api-status" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500 text-white">Connecting...</span>
-        <button onclick="triggerOverdueAlerts()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium shadow">
-          Trigger AWS Overdue Alerts
-        </button>
+        <div class="brand-title">LibraScale Cloud</div>
+        <div class="brand-sub">Enterprise Operations v1.1</div>
       </div>
     </div>
-  </header>
 
-  <main class="max-w-6xl mx-auto px-6 py-8 space-y-8">
-    <!-- Toast Banner -->
-    <div id="toast" class="hidden p-4 rounded-lg text-sm font-medium bg-indigo-100 text-indigo-900 border border-indigo-300"></div>
+    <div class="nav-section">
+      <div class="nav-label">Platform</div>
+      <a href="#overview" class="nav-item active">Operations Overview</a>
+      <a href="#checkout" class="nav-item">Loan Circulation</a>
+      <a href="#catalog" class="nav-item">Catalog Inventory</a>
+      <a href="#active-loans" class="nav-item">Active Dispatches</a>
+    </div>
 
-    <!-- Stats Row -->
-    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-sm text-slate-500">Total Books in Catalog</p>
-        <p id="stat-books" class="text-3xl font-bold text-indigo-700 mt-1">0</p>
-      </div>
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-sm text-slate-500">Registered Members</p>
-        <p id="stat-members" class="text-3xl font-bold text-indigo-700 mt-1">0</p>
-      </div>
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-sm text-slate-500">Active Checked-Out Loans</p>
-        <p id="stat-active-loans" class="text-3xl font-bold text-amber-600 mt-1">0</p>
-      </div>
-    </section>
+    <div class="stack-box">
+      <strong>System Architecture</strong>
+      API: FastAPI (REST v1)<br />
+      Data: SQLite / PostgreSQL<br />
+      Stream: Apache Kafka<br />
+      Cloud: AWS SQS (LocalStack)
+    </div>
+  </aside>
 
-    <!-- Borrow Book Form -->
-    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-lg font-bold mb-4">Checkout a Book (Publishes Apache Kafka Event)</h2>
-      <form id="borrow-form" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <select id="book-select" required class="border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
-        <select id="member-select" required class="border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
-        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg px-4 py-2 text-sm">
-          Borrow Book
-        </button>
-      </form>
-    </section>
-
-    <!-- Books Catalog -->
-    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-      <div class="flex flex-wrap justify-between items-center gap-4 mb-4">
-        <h2 class="text-lg font-bold">Book Catalog</h2>
-        <input id="search-input" type="text" placeholder="Search by title or author..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-64" />
+  <div class="main-wrapper">
+    <header class="topbar">
+      <div class="page-title">
+        <h1>Library Operations & Event Telemetry</h1>
+        <p>Real-time catalog inventory, circulation workflows, and cloud alert dispatching</p>
       </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-slate-500">
-              <th class="py-2">ID</th>
-              <th class="py-2">Title</th>
-              <th class="py-2">Author</th>
-              <th class="py-2">Year</th>
-              <th class="py-2">Status</th>
-            </tr>
-          </thead>
-          <tbody id="books-table" class="divide-y divide-slate-100"></tbody>
-        </table>
+      <div class="topbar-actions">
+        <span id="api-status" class="status-pill"><span class="dot"></span>Connecting...</span>
+        <button onclick="triggerOverdueAlerts()" class="btn btn-aws">Dispatch AWS SQS Alerts</button>
       </div>
-    </section>
+    </header>
 
-    <!-- Active Loans -->
-    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-lg font-bold mb-4">Active Loans (Click Return to Close Loan)</h2>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-slate-500">
-              <th class="py-2">Loan ID</th>
-              <th class="py-2">Book ID</th>
-              <th class="py-2">Member ID</th>
-              <th class="py-2">Loan Date</th>
-              <th class="py-2">Action</th>
-            </tr>
-          </thead>
-          <tbody id="loans-table" class="divide-y divide-slate-100"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
+    <main class="content" id="overview">
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-header"><span>TOTAL CATALOG TITLES</span><span>SQLite / RDS</span></div>
+          <div id="stat-books" class="kpi-value">0</div>
+          <div class="kpi-foot">Indexed and searchable in real time</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span>REGISTERED MEMBERS</span><span>IAM / Directory</span></div>
+          <div id="stat-members" class="kpi-value">0</div>
+          <div class="kpi-foot">Active verified library accounts</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span>ACTIVE LOANS</span><span>Kafka Stream</span></div>
+          <div id="stat-active-loans" class="kpi-value">0</div>
+          <div class="kpi-foot">Currently checked-out items</div>
+        </div>
+      </section>
 
+      <section class="card" id="checkout">
+        <div class="card-header">
+          <div>
+            <h2>Issue New Book Loan</h2>
+            <p>Commits transactional state to SQL and publishes a <code>BOOK_BORROWED</code> event to Apache Kafka</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <form id="borrow-form" class="borrow-grid">
+            <select id="book-select" required></select>
+            <select id="member-select" required></select>
+            <button type="submit" class="btn btn-primary">Issue Loan & Publish Event</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="card" id="catalog">
+        <div class="card-header">
+          <div>
+            <h2>Enterprise Book Catalog</h2>
+            <p>Live inventory status synchronized with relational backend</p>
+          </div>
+          <input id="search-input" class="search-box" type="text" placeholder="Filter by title or author..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th>ISBN</th>
+                <th>Year</th>
+                <th>Availability</th>
+              </tr>
+            </thead>
+            <tbody id="books-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="active-loans">
+        <div class="card-header">
+          <div>
+            <h2>Active Circulation Loans</h2>
+            <p>Closing a loan updates SQL state and emits a <code>BOOK_RETURNED</code> Kafka event</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Loan ID</th>
+                <th>Book ID</th>
+                <th>Member ID</th>
+                <th>Issued Date</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="loans-table"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
   <script src="app.js"></script>
 </body>
 </html>

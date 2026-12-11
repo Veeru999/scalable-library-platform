@@ -1,4 +1,3 @@
-// Automatically detect Codespaces forwarded URL or localhost
 const API_BASE = window.location.hostname.includes("app.github.dev")
   ? window.location.origin.replace("-3000.", "-8000.") + "/api/v1"
   : "http://127.0.0";
@@ -7,7 +6,8 @@ function showToast(msg) {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.remove("hidden");
-  setTimeout(() => el.classList.add("hidden"), 4500);
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.add("hidden"), 4500);
 }
 
 async function loadDashboard(searchQuery = "") {
@@ -15,8 +15,8 @@ async function loadDashboard(searchQuery = "") {
     const healthRes = await fetch(`${API_BASE}/health`);
     if (healthRes.ok) {
       const badge = document.getElementById("api-status");
-      badge.textContent = "API Connected";
-      badge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500 text-white";
+      badge.innerHTML = `<span class="dot"></span>System Healthy (API v1)`;
+      badge.classList.add("connected");
     }
 
     const [booksRes, membersRes, loansRes] = await Promise.all([
@@ -30,56 +30,45 @@ async function loadDashboard(searchQuery = "") {
     const activeLoans = await loansRes.json();
     const borrowedBookIds = new Set(activeLoans.map((l) => l.book_id));
 
-    // Update KPI cards
     document.getElementById("stat-books").textContent = books.length;
     document.getElementById("stat-members").textContent = members.length;
     document.getElementById("stat-active-loans").textContent = activeLoans.length;
 
-    // Populate dropdowns
     document.getElementById("book-select").innerHTML = books
       .filter((b) => !borrowedBookIds.has(b.id))
-      .map((b) => `<option value="${b.id}">#${b.id} - ${b.title}</option>`)
+      .map((b) => `<option value="${b.id}">#${b.id} — ${b.title}</option>`)
       .join("");
 
     document.getElementById("member-select").innerHTML = members
-      .map((m) => `<option value="${m.id}">#${m.id} - ${m.name}</option>`)
+      .map((m) => `<option value="${m.id}">#${m.id} — ${m.name} (${m.email})</option>`)
       .join("");
 
-    // Render Books table
     document.getElementById("books-table").innerHTML = books
       .map((b) => {
         const isOut = borrowedBookIds.has(b.id);
         return `<tr>
-          <td class="py-2 font-mono">${b.id}</td>
-          <td class="py-2 font-medium">${b.title}</td>
-          <td class="py-2 text-slate-600">${b.author}</td>
-          <td class="py-2">${b.published_year}</td>
-          <td class="py-2">
-            <span class="px-2 py-0.5 rounded text-xs font-semibold ${isOut ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">
-              ${isOut ? "Checked Out" : "Available"}
-            </span>
-          </td>
+          <td class="mono">#${b.id}</td>
+          <td><strong>${b.title}</strong></td>
+          <td>${b.author}</td>
+          <td class="mono">${b.isbn}</td>
+          <td>${b.published_year}</td>
+          <td><span class="badge ${isOut ? "badge-out" : "badge-avail"}">${isOut ? "Checked Out" : "Available"}</span></td>
         </tr>`;
       })
       .join("");
 
-    // Render Active Loans table
     document.getElementById("loans-table").innerHTML = activeLoans
       .map((l) => `<tr>
-        <td class="py-2 font-mono">#${l.id}</td>
-        <td class="py-2">Book #${l.book_id}</td>
-        <td class="py-2">Member #${l.member_id}</td>
-        <td class="py-2">${l.loan_date}</td>
-        <td class="py-2">
-          <button onclick="returnBook(${l.id})" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1 rounded text-xs">
-            Return Book
-          </button>
-        </td>
+        <td class="mono">LN-${String(l.id).padStart(4, "0")}</td>
+        <td>Book #${l.book_id}</td>
+        <td>Member #${l.member_id}</td>
+        <td class="mono">${l.loan_date}</td>
+        <td><button onclick="returnBook(${l.id})" class="btn btn-return">Process Return</button></td>
       </tr>`)
       .join("");
   } catch (err) {
     console.error(err);
-    showToast("Could not connect to backend API on port 8000. Make sure FastAPI is running and port 8000 is Public!");
+    showToast("Backend unreachable on port 8000. Verify FastAPI is running and port 8000 is Public.");
   }
 }
 
@@ -96,18 +85,18 @@ document.getElementById("borrow-form").addEventListener("submit", async (e) => {
   });
 
   if (res.ok) {
-    showToast("Book borrowed! Apache Kafka BOOK_BORROWED event published.");
+    showToast("Loan committed to SQLite & BOOK_BORROWED published to Apache Kafka.");
     loadDashboard();
   } else {
     const err = await res.json();
-    showToast(`Error: ${err.detail}`);
+    showToast(`Transaction rejected: ${err.detail}`);
   }
 });
 
 async function returnBook(loanId) {
   const res = await fetch(`${API_BASE}/loans/${loanId}/return`, { method: "PUT" });
   if (res.ok) {
-    showToast(`Loan #${loanId} returned! Apache Kafka BOOK_RETURNED event published.`);
+    showToast(`Loan LN-${String(loanId).padStart(4, "0")} closed & BOOK_RETURNED published to Kafka.`);
     loadDashboard();
   }
 }
@@ -116,7 +105,7 @@ async function triggerOverdueAlerts() {
   const res = await fetch(`${API_BASE}/loans/notify-overdue`, { method: "POST" });
   if (res.ok) {
     const data = await res.json();
-    showToast(`AWS SQS Integration: Queued ${data.queued_count} overdue alert notifications!`);
+    showToast(`AWS SQS Queue: Dispatched ${data.queued_count} overdue alert payloads.`);
   }
 }
 
