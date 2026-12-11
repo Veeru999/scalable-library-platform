@@ -22,3 +22,7 @@ CREATE TABLE loans (
     FOREIGN KEY (book_id) REFERENCES books(id),
     FOREIGN KEY (member_id) REFERENCES members(id)
 );
+-- B-Tree Indexes for fast lookups and foreign-key joins
+CREATE INDEX idx_books_title ON books(title);
+CREATE INDEX idx_books_author ON books(author);
+CREATE INDEX idx_loans_active_book ON loans(book_id, return_date);
